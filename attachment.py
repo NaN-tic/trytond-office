@@ -6,6 +6,7 @@ import tempfile
 from pathlib import PurePath
 
 from magic import Magic
+from markdown_it import MarkdownIt
 from markitdown import (
     FileConversionException, MarkItDown, UnsupportedFormatException)
 from sql import Literal, Null, Table
@@ -203,6 +204,12 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
     content = fields.Text('Content', states={
             'editable': Eval('type') == 'text',
             }, depends=['type'])
+    content_preview = fields.Function(fields.Binary(
+            'Data', filename='content_preview_filename',
+            states={'invisible': Eval('type') != 'text'},
+            depends=['type', 'content']), 'on_change_with_content_preview')
+    content_preview_filename = fields.Function(
+        fields.Char('Preview Filename'), 'get_content_preview_filename')
     content_search = fields.Function(
         fields.Char('Content'), 'get_content_search',
         searcher='search_content_search')
@@ -250,11 +257,36 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
 
     @classmethod
     def view_attributes(cls):
-        return super().view_attributes() + [
+        attributes = super().view_attributes() + [
             ('//page[field[@name="data" and @widget="document"]]', 'states', {
                     'invisible': Eval('type') != 'data',
                     }),
             ]
+        if 'nantic_connection' in Pool()._modules:
+            attributes.append(('//field[@name="content_preview"]',
+                    'assistant_markdown', 1))
+        return attributes
+
+    def get_content_preview_filename(self, name):
+        return 'preview.html'
+
+    @fields.depends('type', 'content')
+    def on_change_with_content_preview(self, name=None):
+        if self.type != 'text' or not self.content:
+            return None
+        # The preview is also used by clients without the assistant. Never
+        # interpret attachment HTML or fetch external resources on opening.
+        parser = MarkdownIt('commonmark', {'html': False}).enable(
+            ['table', 'strikethrough'])
+        body = parser.render(self.content)
+        return (
+            '<!DOCTYPE html><html><head><meta charset="utf-8">'
+            '<meta http-equiv="Content-Security-Policy" '
+            'content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">'
+            '<style>body{font-family:sans-serif;line-height:1.5;overflow-wrap:anywhere}'
+            'pre{overflow:auto}table{border-collapse:collapse}'
+            'th,td{border:1px solid #999;padding:.25em .5em}</style>'
+            f'</head><body>{body}</body></html>').encode()
 
     @staticmethod
     def default_name():

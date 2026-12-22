@@ -90,6 +90,14 @@ msgctxt "field:ir.attachment,content:"
 msgid "Content"
 msgstr "Contenido"
 
+msgctxt "field:ir.attachment,content_preview:"
+msgid "Data"
+msgstr "Datos"
+
+msgctxt "field:ir.attachment,content_preview_filename:"
+msgid "Preview Filename"
+msgstr "Nombre del archivo de vista previa"
+
 msgctxt "field:ir.attachment,content_search:"
 msgid "Content"
 msgstr "Contenido"

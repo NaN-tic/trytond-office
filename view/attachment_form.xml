@@ -25,6 +25,9 @@
         <page name="data" col="1">
             <field name="data" widget="document" height="550"/>
         </page>
+        <page name="content_preview" col="1">
+            <field name="content_preview" widget="document" height="550"/>
+        </page>
         <page name="content" col="1">
             <field name="content" height="500"/>
         </page>
