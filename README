@@ -13,6 +13,13 @@ Markdown attachment exports support fenced ``mermaid`` diagrams using
 Install these Python packages on the server. Diagrams are embedded as PNG
 images in HTML, PDF, Microsoft Office and OpenDocument exports.
 
+For PDF, Word and OpenDocument text exports, fenced ``tabulator`` blocks become printable tables and
+``chart`` blocks become static Plotly images. Install Python Playwright and
+run ``python -m playwright install --with-deps firefox`` for the server user
+(or configure a shared PLAYWRIGHT_BROWSERS_PATH). The Cassini module files
+must be available for its local static/plotly.min.js bundle. Cassini does
+not need to be activated in the database. Firefox runs offline once per
+document containing plots. Tables and scalar indicators do not require Firefox.
 
 License
 -------
