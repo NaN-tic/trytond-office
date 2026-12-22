@@ -1,11 +1,15 @@
 import base64
 import io
+import json
+import logging
 import os
 import shutil
 import subprocess
 import tempfile
 import zipfile
+from contextlib import ExitStack
 from email.message import Message
+from html import escape
 from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import unquote, urlparse
@@ -19,6 +23,7 @@ from trytond.i18n import gettext
 from trytond.model import ModelView, fields
 from trytond.pool import Pool
 from trytond.report import Report
+from trytond.tools import find_path
 from trytond.wizard import Button, StateReport, StateView, Wizard
 
 
@@ -163,24 +168,125 @@ def _output_extension(source_extension, family):
     return 'odt'
 
 
-def _markdown_html(content):
+def _image(png, alt, fit_page=True):
+    # Writer ignores max-width and miscalculates percentage image heights.
+    # Its A4 HTML import leaves 18 cm between margins (680 px at 96 dpi).
+    width = ' width="680"' if fit_page and int.from_bytes(png[16:20], 'big') > 680 else ''
+    data = base64.b64encode(png).decode('ascii')
+    return f'<img alt="{alt}"{width} src="data:image/png;base64,{data}" />'
+
+
+def _table(payload):
+    columns = payload.get('columns')
+    rows = payload.get('data')
+    if not (isinstance(columns, list) and columns and isinstance(rows, list)
+            and all(isinstance(c, dict) and isinstance(c.get('title'), str)
+                and isinstance(c.get('field'), str) and c['field'] for c in columns)
+            and all(isinstance(row, dict) for row in rows)):
+        return None
+    parts = ['<table width="100%" style="width:100%;table-layout:fixed;'
+        'overflow-wrap:break-word"><thead><tr>']
+    for column in columns:
+        parts.append('<th>' + escape(column['title']) + '</th>')
+    parts.append('</tr></thead><tbody>')
+    for row in rows:
+        parts.append('<tr>')
+        for column in columns:
+            value = row.get(column['field'])
+            if isinstance(value, (list, dict)):
+                return None
+            text = '' if value is None else str(value)
+            parts.append('<td>' + escape(text) + '</td>')
+        parts.append('</tr>')
+    return ''.join(parts) + '</tbody></table>'
+
+
+def _plotly_page(stack):
+    from playwright.sync_api import sync_playwright
+
+    script = find_path('cassini/static/plotly.min.js')
+    playwright = stack.enter_context(sync_playwright())
+    browser = playwright.firefox.launch()
+    stack.callback(browser.close)
+    page = browser.new_page(offline=True, device_scale_factor=2)
+    page.set_content("""<meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'unsafe-inline';
+        style-src 'unsafe-inline'; img-src data: blob:">
+        <div id="chart" style="width: 800px; height: 450px"></div>""")
+    page.add_script_tag(path=script)
+    return page
+
+
+def _chart(payload, get_page):
+    data = payload.get('data')
+    if not (isinstance(data, list) and data
+            and all(isinstance(item, dict) for item in data)):
+        return None
+    first = data[0]
+    if first.get('type') == 'value':
+        value = first.get('value')
+        text = '' if value is None else str(value)
+        return f'<p style="font-size:2em"><b>{escape(text)}</b></p>'
+    if first.get('type') == 'error':
+        return '<p>' + escape(str(first.get('message', ''))) + '</p>'
+
+    try:
+        from playwright.sync_api import Error
+    except ImportError as exc:
+        raise UserError(gettext('office.msg_chart_export_failed')) from exc
+    try:
+        chart = get_page().locator('#chart')
+        chart.evaluate("""async (node, chart) => {
+            const layout = {showlegend: false, ...chart.layout,
+                width: 800, height: 450, separators: ",.",
+                margin: {t: 40, l: 40, r: 40, b: 40, ...chart.layout?.margin}};
+            await Plotly.newPlot(node, chart.data, layout, {staticPlot: true});
+        }""", {'data': data, 'layout': payload.get('layout')})
+        return _image(chart.screenshot(), 'Chart')
+    except (Error, OSError) as exc:
+        logging.getLogger(__name__).exception('Plotly export failed')
+        raise UserError(gettext('office.msg_chart_export_failed')) from exc
+
+
+def _markdown_html(content, static_widgets=False):
     content = content or ''
     lines = content.splitlines(keepends=True)
     parts = []
     position = 0
-    for token in MarkdownIt('commonmark').enable('table').parse(content):
-        if token.type != 'fence' or token.info.strip().lower() != 'mermaid':
-            continue
-        import mmdr
-        start, end = token.map
-        parts.append(''.join(lines[position:start]))
-        # Embed PNGs so LibreOffice and PDF exports retain the diagrams too.
-        diagram = base64.b64encode(
-            mmdr.render(token.content).png()).decode('ascii')
-        parts.append(
-            '\n\n<img alt="Mermaid diagram" '
-            f'src="data:image/png;base64,{diagram}" />\n\n')
-        position = end
+    page = None
+
+    def get_page():
+        nonlocal page
+        if page is None:
+            page = _plotly_page(stack)
+        return page
+
+    with ExitStack() as stack:
+        for token in MarkdownIt('commonmark').enable('table').parse(content):
+            if token.type != 'fence':
+                continue
+            kind = token.info.strip().lower()
+            if kind == 'mermaid':
+                import mmdr
+                block = _image(mmdr.render(token.content).png(),
+                    'Mermaid diagram', fit_page=static_widgets)
+            elif static_widgets and kind in {'chart', 'tabulator'}:
+                try:
+                    payload = json.loads(token.content)
+                except ValueError:
+                    continue
+                if not isinstance(payload, dict):
+                    continue
+                block = (_table(payload) if kind == 'tabulator'
+                    else _chart(payload, get_page))
+                if block is None:
+                    continue
+            else:
+                continue
+            start, end = token.map
+            parts.append(''.join(lines[position:start]))
+            parts.append(f'\n\n{block}\n\n')
+            position = end
     parts.append(''.join(lines[position:]))
     body = markdown.markdown(
         ''.join(parts), output_format='xhtml',
@@ -226,7 +332,7 @@ def _download_link(attachment):
 
 def _attachment_content(attachment):
     if attachment.type == 'text':
-        return _markdown_html(attachment.content), 'attachment.html', True
+        return attachment.content, 'attachment.html', True
     if attachment.type == 'link':
         content, filename = _download_link(attachment)
         return content, filename, False
@@ -280,6 +386,9 @@ def _convert_attachment(attachment, output_extension=None, family=None):
         output_extension = _output_extension(source_extension, family)
     if not markdown_source and source_extension == output_extension:
         return content, filename
+    if markdown_source:
+        content = _markdown_html(content, static_widgets=output_extension in {
+            'pdf', 'doc', 'docx', 'odt', 'fodt'})
     if markdown_source and output_extension in {'html', 'xhtml'}:
         return content, (
             f'{Path(attachment.name or "attachment").stem}.{output_extension}')

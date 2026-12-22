@@ -645,3 +645,7 @@ msgstr "Últim missatge llegit"
 msgctxt "model:ir.message,text:msg_chat_add_follower"
 msgid "Manage office chat participants using the Users field."
 msgstr "Gestioneu els participants del xat d'oficina mitjançant el camp Usuaris."
+
+msgctxt "model:ir.message,text:msg_chart_export_failed"
+msgid "The chart could not be exported. Check the chart data and the server configuration."
+msgstr "No s’ha pogut exportar la gràfica. Comprova les dades de la gràfica i la configuració del servidor."

@@ -647,3 +647,7 @@ msgstr "Crear"
 msgctxt "wizard_button:office.document.create,start,end:"
 msgid "Cancel"
 msgstr "Cancelar"
+
+msgctxt "model:ir.message,text:msg_chart_export_failed"
+msgid "The chart could not be exported. Check the chart data and the server configuration."
+msgstr "No se ha podido exportar el gráfico. Comprueba los datos del gráfico y la configuración del servidor."
