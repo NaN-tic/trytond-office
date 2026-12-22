@@ -1,9 +1,12 @@
 import io
 import threading
+import unicodedata
 import unittest
 import zipfile
+from xml.etree import ElementTree
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from pypdf import PdfReader
 from proteus import Model, launch_action
 from trytond.tests.test_tryton import drop_db
 from trytond.tests.tools import activate_modules
@@ -32,6 +35,9 @@ class TestAttachmentExport(unittest.TestCase):
                     '\n\nBetween diagrams.\n\n'
                     '~~~mermaid\nsequenceDiagram\nAlice->>Bob: Hello\n~~~'
                     '\n\n```python\nprint("ordinary code")\n```'
+                    '\n\n```chart\n{"data":[{"type":"bar","x":["A"],"y":[3]}]}\n```'
+                    '\n\n```tabulator\n{"columns":[{"field":"item","title":"Product"}],'
+                    '"data":[{"item":"Tea & Coffee"},{"item":"Bread"}]}\n```'
                     '\n\nFinal paragraph.'))
             markdown.save()
             pdf = Attachment(
@@ -44,6 +50,14 @@ class TestAttachmentExport(unittest.TestCase):
         self.assertTrue(content.startswith(b'%PDF'))
         self.assertFalse(direct_print)
         self.assertEqual(name, 'Guide')
+        pages = PdfReader(io.BytesIO(content)).pages
+        self.assertEqual(sum(len(page.images) for page in pages), 3)
+        text = ' '.join(page.extract_text() for page in pages)
+        text = unicodedata.normalize('NFKC', text)
+        self.assertIn('Product', text)
+        self.assertIn('Tea & Coffee', text)
+        self.assertIn('Bread', text)
+        self.assertNotIn('"type":"bar"', text)
 
         extension, content, _, _ = launch_action(
             'office.report_attachment_microsoft_office', [markdown],
@@ -53,7 +67,21 @@ class TestAttachmentExport(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             self.assertEqual(len([
                 path for path in archive.namelist()
-                if path.startswith('word/media/')]), 2)
+                if path.startswith('word/media/')]), 3)
+            root = ElementTree.fromstring(archive.read('word/document.xml'))
+            word = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+            margins = root.find('.//{*}pgMar')
+            available = int(root.find('.//{*}pgSz').get(word + 'w')) - sum(
+                int(margins.get(word + side)) for side in ('left', 'right'))
+            # Drawing extents use 635 EMUs per twip of page width.
+            chart = root.findall('.//{*}extent')[-1]
+            self.assertAlmostEqual(int(chart.get('cx')) / 635, available, delta=15)
+            self.assertAlmostEqual(int(chart.get('cx')) / int(chart.get('cy')),
+                16 / 9, delta=0.01)
+            table, = root.findall('.//{*}tbl')
+            self.assertEqual(table.find('.//{*}tblW').get(word + 'type'), 'pct')
+            self.assertEqual(''.join(table.itertext()).strip(),
+                'ProductTea & CoffeeBread')
 
         extension, content, _, _ = launch_action(
             'office.report_attachment_open_document', [markdown],
@@ -63,7 +91,16 @@ class TestAttachmentExport(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             self.assertEqual(len([
                 path for path in archive.namelist()
-                if path.startswith('Pictures/')]), 2)
+                if path.startswith('Pictures/')]), 3)
+            root = ElementTree.fromstring(archive.read('content.xml'))
+            svg = '{urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0}'
+            chart = root.findall('.//{*}frame')[-1]
+            width = chart.get(svg + 'width')
+            factor = {'in': 2.54, 'cm': 1, 'mm': 0.1}[width[-2:]]
+            self.assertAlmostEqual(float(width[:-2]) * factor, 18, delta=0.05)
+            table, = root.findall('.//{*}table')
+            self.assertEqual(''.join(table.itertext()).strip(),
+                'ProductTea & CoffeeBread')
 
         wizard = launch_action(
             'office.wizard_attachment_export', [markdown], config=config)
@@ -78,6 +115,8 @@ class TestAttachmentExport(unittest.TestCase):
         self.assertIn('Between diagrams.', html)
         self.assertIn('Final paragraph.', html)
         self.assertIn('class="language-python"', html)
+        self.assertIn('class="language-chart"', html)
+        self.assertIn('class="language-tabulator"', html)
 
         extension, content, _, _ = launch_action(
             'office.report_attachment_pdf', [pdf], config=config)

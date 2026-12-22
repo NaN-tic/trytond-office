@@ -54,5 +54,8 @@
         <record model="ir.message" id="msg_unnamed_document">
             <field name="text">unnamed document</field>
         </record>
+        <record model="ir.message" id="msg_chart_export_failed">
+            <field name="text">The chart could not be exported. Check the chart data and the server configuration.</field>
+        </record>
     </data>
 </tryton>
