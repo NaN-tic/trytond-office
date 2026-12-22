@@ -78,6 +78,14 @@ msgctxt "field:ir.attachment,content:"
 msgid "Content"
 msgstr "Contingut"
 
+msgctxt "field:ir.attachment,content_preview:"
+msgid "Data"
+msgstr "Dades"
+
+msgctxt "field:ir.attachment,content_preview_filename:"
+msgid "Preview Filename"
+msgstr "Nom del fitxer de previsualització"
+
 msgctxt "field:ir.attachment,content_search:"
 msgid "Content"
 msgstr "Contingut"

@@ -81,6 +81,20 @@ class TestTextAttachment(unittest.TestCase):
         attachment.reload()
         self.assertEqual(attachment.content, 'Original text')
 
+        self.assertIn(b'<p>Original text</p>', attachment.content_preview)
+        attachment.content = (
+            '# Guide\n\n**Bold**\n\n|A|B|\n|---|---|\n|1|2|'
+            '\n\n<script>alert(1)</script>\n\n```chart\n{}\n```')
+        preview = bytes(attachment.content_preview).decode()
+        self.assertIn('<h1>Guide</h1>', preview)
+        self.assertIn('<strong>Bold</strong>', preview)
+        self.assertIn('<table>', preview)
+        self.assertIn('class="language-chart"', preview)
+        self.assertNotIn('<script>', preview)
+        attachment.save()
+        attachment.reload()
+        self.assertEqual(bytes(attachment.content_preview).decode(), preview)
+        self.assertEqual(attachment.data, b'This must not replace the text')
         attachment_id = attachment.id
         Attachment.delete([attachment])
         with config.set_context(active_test=False):
