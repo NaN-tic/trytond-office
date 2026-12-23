@@ -206,15 +206,22 @@ def _plotly_page(stack):
 
     script = find_path('cassini/static/plotly.min.js')
     playwright = stack.enter_context(sync_playwright())
+    # Service accounts may not have a writable home or Firefox profile.
+    home = stack.enter_context(tempfile.TemporaryDirectory(prefix='office-firefox-'))
     try:
-        browser = playwright.firefox.launch()
+        context = playwright.firefox.launch_persistent_context(
+            os.path.join(home, 'profile'), env={**os.environ, 'HOME': home},
+            offline=True, device_scale_factor=2)
     except Error:
         logging.getLogger(__name__).warning(
             'Firefox failed to start, trying Chromium for Plotly export')
         browser = playwright.chromium.launch(
             executable_path=shutil.which('chromium'))
-    stack.callback(browser.close)
-    page = browser.new_page(offline=True, device_scale_factor=2)
+        stack.callback(browser.close)
+        page = browser.new_page(offline=True, device_scale_factor=2)
+    else:
+        stack.callback(context.close)
+        page = context.pages[0] if context.pages else context.new_page()
     page.set_content("""<meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; script-src 'unsafe-inline';
         style-src 'unsafe-inline'; img-src data: blob:">
