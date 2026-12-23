@@ -206,9 +206,13 @@ def _plotly_page(stack):
 
     script = find_path('cassini/static/plotly.min.js')
     playwright = stack.enter_context(sync_playwright())
-    browser = playwright.firefox.launch()
-    stack.callback(browser.close)
-    page = browser.new_page(offline=True, device_scale_factor=2)
+    # Service accounts may not have a writable home or Firefox profile.
+    home = stack.enter_context(tempfile.TemporaryDirectory(prefix='office-firefox-'))
+    context = playwright.firefox.launch_persistent_context(
+        os.path.join(home, 'profile'), env={**os.environ, 'HOME': home},
+        offline=True, device_scale_factor=2)
+    stack.callback(context.close)
+    page = context.pages[0] if context.pages else context.new_page()
     page.set_content("""<meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; script-src 'unsafe-inline';
         style-src 'unsafe-inline'; img-src data: blob:">
