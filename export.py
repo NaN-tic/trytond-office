@@ -202,11 +202,17 @@ def _table(payload):
 
 
 def _plotly_page(stack):
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import Error, sync_playwright
 
     script = find_path('cassini/static/plotly.min.js')
     playwright = stack.enter_context(sync_playwright())
-    browser = playwright.firefox.launch()
+    try:
+        browser = playwright.firefox.launch()
+    except Error:
+        logging.getLogger(__name__).warning(
+            'Firefox failed to start, trying Chromium for Plotly export')
+        browser = playwright.chromium.launch(
+            executable_path=shutil.which('chromium'))
     stack.callback(browser.close)
     page = browser.new_page(offline=True, device_scale_factor=2)
     page.set_content("""<meta http-equiv="Content-Security-Policy"
