@@ -22,7 +22,7 @@ from trytond.model import (
     UnionMixin, Unique, tree)
 from trytond.pool import Pool, PoolMeta
 from trytond.pyson import Bool, Eval, PYSONEncoder
-from trytond.transaction import Transaction, without_check_access
+from trytond.transaction import Transaction, check_access, without_check_access
 from trytond.wizard import StateAction, Wizard
 
 logger = logging.getLogger(__name__)
@@ -199,6 +199,9 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
     __name__ = 'ir.attachment'
 
     mimetype = fields.Char('Mimetype', readonly=True)
+    document_mimetype = fields.Function(
+        fields.Char('Document MIME Type', depends=['type', 'mimetype', 'name']),
+        'get_document_mimetype')
     icon = fields.Function(
         fields.Char('Icon', depends=['type', 'mimetype', 'name']), 'get_icon')
     content = fields.Text('Content', states={
@@ -245,6 +248,11 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
         cls.language.states['invisible'] = ~Eval('type').in_(['text', 'data'])
         cls.language.depends.add('type')
         cls._buttons.update({
+                'open': {
+                    'invisible': ~Bool(Eval('document_mimetype')),
+                    'depends': ['document_mimetype'],
+                    'icon': 'tryton-open',
+                    },
                 'create_from_template': {
                     'invisible': (
                         ((Eval('type') != 'data') | Bool(Eval('data')))
@@ -318,8 +326,23 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
     @classmethod
     def __register__(cls, module_name):
         super().__register__(module_name)
-        # The singleton may have been recreated with a different id.
         cursor = Transaction().connection.cursor()
+        # Move the existing button and views, retaining button rules and groups.
+        data = Pool().get('ir.model.data').__table__()
+        view = Pool().get('ir.ui.view').__table__()
+        views = ['attachment_view_form', 'attachment_view_form_preview',
+            'attachment_view_list', 'attachment_view_form_office',
+            'attachment_view_list_office']
+        cursor.execute(*data.update([data.module], ['office'],
+                where=(data.module == 'wopi')
+                & data.fs_id.in_(['attachment_open_button', *views])))
+        # get_arch uses the view's own module to locate its XML. Also fix
+        # databases where only the external identifiers were moved.
+        cursor.execute(*view.update([view.module], ['office'],
+                where=(view.module == 'wopi') & view.id.in_(
+                    data.select(data.db_id, where=(data.module == 'office')
+                        & (data.model == 'ir.ui.view') & data.fs_id.in_(views)))))
+        # The singleton may have been recreated with a different id.
         attachment = cls.__table__()
         dummy = str(cls._get_unlinked_resource())
         cursor.execute(*attachment.update(
@@ -468,6 +491,39 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
 
     def get_content_search(self, name):
         return None
+
+    def get_document_mimetype(self, name):
+        if self.type == 'text':
+            return 'text/markdown'
+        if self.type == 'data':
+            mime = (self.mimetype or '').lower()
+            if mime in {'', 'application/octet-stream'}:
+                mime = mimetypes.guess_type(self.name or '')[0]
+            if mime in {'application/pdf', 'image/png', 'image/jpeg',
+                    'image/gif', 'image/webp', 'image/avif', 'image/bmp'}:
+                return mime
+
+    @classmethod
+    @ModelView.button
+    def open(cls, attachments):
+        if attachments:
+            attachment, = attachments
+            with check_access():
+                return attachment.open_document()
+
+    def open_document(self):
+        if not self.document_mimetype:
+            return
+        action = {
+            'type': 'ir.action.document',
+            'name': self.name,
+            'attachment': self.id,
+            'mimetype': self.document_mimetype,
+            }
+        if self.type == 'text':
+            values, = self.__class__.read([self.id], ['content'])
+            action['markdown'] = values['content'] or ''
+        return action
 
     def get_icon(self, name):
         if self.type == 'text':

@@ -1,5 +1,6 @@
 from trytond.pool import Pool
 
+from . import action
 from . import ai
 from . import attachment
 from . import chat
@@ -9,6 +10,9 @@ from . import export
 
 def register():
     Pool.register(
+        action.Action,
+        action.ActionDocument,
+        action.Menu,
         ai.AIConfiguration,
         attachment.Index,
         attachment.Category,
