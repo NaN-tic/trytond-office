@@ -3,6 +3,61 @@ office
 
 The office module of the Tryton application platform.
 
+Document tabs
+-------------
+
+Any module can use ir.action.document when office is installed. Add office
+to depends for stored actions, or to extras_depend for optional integration.
+Cassini and Sao with custom.js accept an ir.action.document dictionary
+directly from a button or wizard, for example::
+
+    {'type': 'ir.action.document', 'name': 'Summary', 'markdown': '# Sales'}
+
+To display an existing text, PDF or image attachment, use its identifier::
+
+    {'type': 'ir.action.document', 'name': 'Report', 'attachment': attachment.id}
+
+The same fields are available on stored actions for menus. An attachment
+takes precedence over inline Markdown. The Open button uses this action.
+WOPI adds editing for supported office files.
+
+Embedded views
+--------------
+
+Use a fenced screen block in a Markdown document. Each reader sees the
+records allowed by their Tryton permissions. The arrow opens a normal tab.
+
+    ```screen
+    {"model":"party.party","view":"tree","title":"Active parties","domain":[["active","=",true]],"order":[["name","ASC"]],"limit":10}
+    ```
+
+    ```screen
+    {"model":"party.party","record":42}
+    ```
+
+Only model is required. The default view is tree, or form with record.
+Use view_id for a particular view of that model and type. Supported views
+are tree, form, list-form and calendar, plus graph in Sao. Use a configured
+view for calendar, list-form or graph. The default limit is 20 (1 to 100).
+Use literal JSON domains without PYSON or arbitrary context.
+
+Instead of view_id, supply arch for a custom tree or form layout:
+
+    ```screen
+    {"model":"party.party","arch":"<tree><field name='code'/><field name='name'/></tree>"}
+    ```
+
+    ```screen
+    {"model":"party.party","view":"form","arch":"<form col='2'><label name='name'/><field name='name'/></form>"}
+    ```
+
+Trees accept field elements. Forms also accept label and newline, with
+col on form and colspan on field. Actions and widget overrides are rejected.
+The preview is read-only. Opening it in a tab preserves the layout.
+
+Record identifiers are database-specific. Shared Markdown includes the
+definition, never include confidential values in its filters.
+
 Installing
 ----------
 
