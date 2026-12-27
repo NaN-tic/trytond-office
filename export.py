@@ -290,6 +290,8 @@ def _markdown_html(content, static_widgets=False):
                     continue
                 if not isinstance(payload, dict):
                     continue
+                payload = Pool().get('ir.attachment').resolve_markdown_widget(
+                    kind, payload)
                 block = (_table(payload) if kind == 'tabulator'
                     else _chart(payload, get_page))
                 if block is None:

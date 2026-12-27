@@ -270,10 +270,12 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
                     'invisible': Eval('type') != 'data',
                     }),
             ]
-        if 'nantic_connection' in Pool()._modules:
-            attributes.append(('//field[@name="content_preview"]',
-                    'assistant_markdown', 1))
         return attributes
+
+    @classmethod
+    def resolve_markdown_widget(cls, kind, payload):
+        """Allow extensions to supply data before rendering a static export."""
+        return payload
 
     def get_content_preview_filename(self, name):
         return 'preview.html'
