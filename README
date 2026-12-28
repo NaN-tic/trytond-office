@@ -51,6 +51,10 @@ Instead of view_id, supply arch for a custom tree or form layout:
     {"model":"party.party","view":"form","arch":"<form col='2'><label name='name'/><field name='name'/></form>"}
     ```
 
+Embedded trees support searching, selecting rows and copying the selection.
+Use <field name='code' optional='1'/> for a column initially hidden or
+optional='0' for a visible column that users can hide from the column menu.
+
 Trees accept field elements. Forms also accept label and newline, with
 col on form and colspan on field. Actions and widget overrides are rejected.
 The preview is read-only. Opening it in a tab preserves the layout.

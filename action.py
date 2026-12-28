@@ -54,6 +54,8 @@ class ActionDocument(ActionMixin, ModelSQL, ModelView):
             raise ValueError('Invalid view XML.') from exc
         allowed = {'tree': {'editable'}, 'form': {'col'},
             'field': {'name', 'colspan'}, 'label': {'name'}, 'newline': set()}
+        if kind == 'tree':
+            allowed['field'].add('optional')
         children = {'field'} if kind == 'tree' else {'field', 'label', 'newline'}
         if (root.tag != kind or root.getroottree().docinfo.doctype
                 or root.getprevious() is not None or root.getnext() is not None
@@ -65,7 +67,8 @@ class ActionDocument(ActionMixin, ModelSQL, ModelView):
                 raise ValueError('Invalid view field.')
             if ((node.text or '').strip() or (node.tail or '').strip()
                     or set(node.attrib) - allowed[node.tag]
-                    or node.get('editable', '0') not in ('0', '1')):
+                    or node.get('editable', '0') not in ('0', '1')
+                    or node.get('optional', '0') not in ('0', '1')):
                 raise ValueError('Invalid view layout.')
             for attr in ('col', 'colspan'):
                 value = node.get(attr, '1')
