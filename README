@@ -78,10 +78,9 @@ run ``python -m playwright install --with-deps firefox`` for the server user
 (or configure a shared PLAYWRIGHT_BROWSERS_PATH). If Firefox fails to start,
 exports use ``chromium`` from PATH or, if absent, Playwright's Chromium
 (``python -m playwright install --with-deps chromium``).
-The Cassini module files must be available for its local static/plotly.min.js
-bundle. Cassini does not need to be activated in the database. The browser
-renders plots offline once per document. Tables and scalar indicators do
-not require a browser.
+Install the Python package ``plotly`` for its bundled JavaScript library.
+The browser renders plots offline once per document. Tables and scalar
+indicators do not require a browser.
 
 License
 -------

@@ -23,7 +23,6 @@ from trytond.i18n import gettext
 from trytond.model import ModelView, fields
 from trytond.pool import Pool
 from trytond.report import Report
-from trytond.tools import find_path
 from trytond.wizard import Button, StateReport, StateView, Wizard
 
 
@@ -203,8 +202,8 @@ def _table(payload):
 
 def _plotly_page(stack):
     from playwright.sync_api import Error, sync_playwright
+    from plotly.offline import get_plotlyjs
 
-    script = find_path('cassini/static/plotly.min.js')
     playwright = stack.enter_context(sync_playwright())
     # Service accounts may not have a writable home or Firefox profile.
     home = stack.enter_context(tempfile.TemporaryDirectory(prefix='office-firefox-'))
@@ -226,7 +225,7 @@ def _plotly_page(stack):
         content="default-src 'none'; script-src 'unsafe-inline';
         style-src 'unsafe-inline'; img-src data: blob:">
         <div id="chart" style="width: 800px; height: 450px"></div>""")
-    page.add_script_tag(path=script)
+    page.add_script_tag(content=get_plotlyjs())
     return page
 
 
@@ -256,7 +255,7 @@ def _chart(payload, get_page):
             await Plotly.newPlot(node, chart.data, layout, {staticPlot: true});
         }""", {'data': data, 'layout': payload.get('layout')})
         return _image(chart.screenshot(), 'Chart')
-    except (Error, OSError) as exc:
+    except (Error, ImportError, OSError) as exc:
         logging.getLogger(__name__).exception('Plotly export failed')
         raise UserError(gettext('office.msg_chart_export_failed')) from exc
 
