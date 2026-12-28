@@ -54,6 +54,8 @@ class ActionDocument(ActionMixin, ModelSQL, ModelView):
             raise ValueError('Invalid view XML.') from exc
         allowed = {'tree': {'editable'}, 'form': {'col'},
             'field': {'name', 'colspan'}, 'label': {'name'}, 'newline': set()}
+        if kind == 'tree':
+            allowed['field'].add('optional')
         children = {'field'} if kind == 'tree' else {'field', 'label', 'newline'}
         if (root.tag != kind or root.getroottree().docinfo.doctype
                 or root.getprevious() is not None or root.getnext() is not None
@@ -65,13 +67,22 @@ class ActionDocument(ActionMixin, ModelSQL, ModelView):
                 raise ValueError('Invalid view field.')
             if ((node.text or '').strip() or (node.tail or '').strip()
                     or set(node.attrib) - allowed[node.tag]
-                    or node.get('editable', '0') not in ('0', '1')):
+                    or node.get('editable', '0') not in ('0', '1')
+                    or node.get('optional', '0') not in ('0', '1')):
                 raise ValueError('Invalid view layout.')
             for attr in ('col', 'colspan'):
                 value = node.get(attr, '1')
                 if not (1 <= len(value) <= 2 and value.isdecimal() and int(value)):
                     raise ValueError('Invalid column size.')
+        # Tryton looks up optional columns by stored view ID. Inline views
+        # have no ID, so restore their flags after access filtering.
+        optional = [(node, node.attrib.pop('optional'))
+            for node in root.findall('field[@optional]')]
         xml, definitions = Model.parse_view(root, kind, level=int(kind == 'tree'))
+        if optional:
+            for node, value in optional:
+                node.set('optional', value)
+            xml = etree.tostring(root, encoding='unicode')
         if not definitions:
             raise ValueError('No readable fields.')
         return dict(model=Model.__name__, type=kind, view_id=None,
