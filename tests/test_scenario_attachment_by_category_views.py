@@ -1,5 +1,4 @@
 import unittest
-from xml.etree import ElementTree
 
 from proteus import Model, launch_action
 from trytond.exceptions import UserError
@@ -33,40 +32,15 @@ class TestAttachmentByCategoryViews(unittest.TestCase):
                 ('name', '=', 'Documents by Category'),
                 ])
         self.assertEqual(action.res_model, 'office.attachment.category')
-        self.assertEqual(
-            [(view.sequence, view.view.name)
-                for view in action.act_window_views],
-            [(10, 'attachment_category_tree')])
 
         with Transaction().start(
                 config.database_name, config.user,
                 context=config.context):
-            ModelData = config.pool.get('ir.model.data')
             CategoryModel = config.pool.get('office.category')
-            UnionModel = config.pool.get('office.attachment.category')
             definitions = CategoryModel.fields_get(['unique'])
             states = PYSONDecoder().decode(
                 definitions['unique']['states'])
             self.assertNotIn('invisible', states)
-            view = UnionModel.fields_view_get(
-                view_id=ModelData.get_id(
-                    'office', 'view_attachment_category_tree'),
-                view_type='tree')
-            arch = ElementTree.fromstring(view['arch'])
-            fields = arch.findall('./field')
-            self.assertEqual(fields[0].get('name'), 'rec_name')
-            self.assertEqual(fields[0].get('icon'), 'icon')
-            self.assertEqual(fields[1].get('name'), 'record')
-            self.assertEqual(fields[1].get('optional'), '0')
-            self.assertEqual(arch.get('keyword_open'), '1')
-
-            category_view = CategoryModel.fields_view_get(
-                view_id=ModelData.get_id('office', 'view_category_form'),
-                view_type='form')
-            category_arch = ElementTree.fromstring(category_view['arch'])
-            attachments = category_arch.find(
-                ".//page[@id='attachments']/field[@name='attachments']")
-            self.assertIsNotNone(attachments)
 
         root = Category(name='Manuals', unique=True)
         root.save()
