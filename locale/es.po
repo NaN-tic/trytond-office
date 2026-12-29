@@ -663,3 +663,175 @@ msgstr "No se ha podido exportar el gráfico. Comprueba los datos del gráfico y
 msgctxt "model:ir.model.button,string:attachment_open_button"
 msgid "Open"
 msgstr "Abrir"
+
+msgctxt "model:ir.model.button,string:attachment_history_button"
+msgid "History"
+msgstr "Historial"
+
+msgctxt "view:ir.attachment:"
+msgid "Edit and Preview"
+msgstr "Editar y previsualizar"
+
+msgctxt "model:ir.action,name:wizard_document_history"
+msgid "Document History"
+msgstr "Historial del documento"
+
+msgctxt "model:office.document.history.start,string:"
+msgid "Document History"
+msgstr "Historial del documento"
+
+msgctxt "model:office.document.version,string:"
+msgid "Document Version"
+msgstr "Versión del documento"
+
+msgctxt "field:office.document.history.start,document:"
+msgid "Document"
+msgstr "Documento"
+
+msgctxt "field:office.document.history.start,head:"
+msgid "Current Version"
+msgstr "Versión actual"
+
+msgctxt "field:office.document.history.start,source:"
+msgid "Version"
+msgstr "Versión"
+
+msgctxt "field:office.document.history.start,target:"
+msgid "Compare With"
+msgstr "Comparar con"
+
+msgctxt "field:office.document.history.start,label:"
+msgid "Version Name"
+msgstr "Nombre de la versión"
+
+msgctxt "field:office.document.history.start,markdown:"
+msgid "Markdown"
+msgstr "Markdown"
+
+msgctxt "field:office.document.history.start,changes:"
+msgid "Changes"
+msgstr "Cambios"
+
+msgctxt "field:office.document.history.start,preview:"
+msgid "Preview"
+msgstr "Vista previa"
+
+msgctxt "field:office.document.history.start,comparison:"
+msgid "Comparison"
+msgstr "Comparación"
+
+msgctxt "field:office.document.history.start,filename:"
+msgid "Filename"
+msgstr "Nombre del archivo"
+
+msgctxt "field:office.document.history.start,confirm:"
+msgid "Restore the selected version as a new version"
+msgstr "Quiero recuperar la versión seleccionada como una versión nueva"
+
+msgctxt "wizard_button:office.document.history,start,end:"
+msgid "Close"
+msgstr "Cerrar"
+
+msgctxt "wizard_button:office.document.history,start,restore:"
+msgid "Restore"
+msgstr "Restaurar"
+
+msgctxt "wizard_button:office.document.history,start,name_version:"
+msgid "Save Name"
+msgstr "Guardar nombre"
+
+msgctxt "model:ir.message,text:msg_version_conflict"
+msgid "The version could not be restored. Reopen the history and check the current version."
+msgstr "No se ha podido restaurar la versión. Vuelve a abrir el historial y comprueba la versión actual."
+
+msgctxt "model:ir.message,text:msg_version_text"
+msgid "Select a single text document."
+msgstr "Selecciona un único documento de texto."
+
+msgctxt "model:ir.message,text:msg_version_same"
+msgid "No changes."
+msgstr "Sin cambios."
+
+msgctxt "model:ir.message,text:msg_version_denied"
+msgid "You do not have permission to access this document history."
+msgstr "No tienes permiso para acceder al historial de este documento."
+
+msgctxt "model:office.document.style,string:"
+msgid "Document Style"
+msgstr "Estilo de documento"
+
+msgctxt "model:ir.ui.menu,name:menu_document_style"
+msgid "Document Styles"
+msgstr "Estilos de documento"
+
+msgctxt "model:ir.action,name:action_document_style"
+msgid "Document Styles"
+msgstr "Estilos de documento"
+
+msgctxt "model:ir.message,text:msg_style_color"
+msgid "Use a hexadecimal color such as #245580."
+msgstr "Usa un color hexadecimal como #245580."
+
+msgctxt "field:ir.attachment,document_css:"
+msgid "Document Style Properties"
+msgstr "Propiedades del estilo de documento"
+
+msgctxt "field:office.configuration,document_style:"
+msgid "Document Style"
+msgstr "Estilo de documento"
+
+msgctxt "field:office.category,document_style:"
+msgid "Document Style"
+msgstr "Estilo de documento"
+
+msgctxt "field:ir.attachment,document_style:"
+msgid "Document Style"
+msgstr "Estilo de documento"
+
+msgctxt "model:office.document.style,name:style_corporate"
+msgid "Corporate"
+msgstr "Corporativo"
+
+msgctxt "model:office.document.style,name:style_compact"
+msgid "Compact"
+msgstr "Compacto"
+
+msgctxt "model:office.document.style,name:style_technical"
+msgid "Technical Manual"
+msgstr "Manual técnico"
+
+msgctxt "model:office.document.style,name:style_executive"
+msgid "Executive Report"
+msgstr "Informe ejecutivo"
+
+msgctxt "field:office.document.style,name:"
+msgid "Name"
+msgstr "Nombre"
+
+msgctxt "field:office.document.style,title_color:"
+msgid "Title Color"
+msgstr "Color del título"
+
+msgctxt "field:office.document.style,heading_color:"
+msgid "Heading Color"
+msgstr "Color de los subtítulos"
+
+msgctxt "field:office.document.style,link_color:"
+msgid "Link Color"
+msgstr "Color de los enlaces"
+
+msgctxt "field:office.document.style,font_size:"
+msgid "Text Size (px)"
+msgstr "Tamaño del texto (px)"
+
+msgctxt "field:office.document.style,line_height:"
+msgid "Line Height"
+msgstr "Interlineado"
+
+msgctxt "field:office.document.style,max_width:"
+msgid "Maximum Width (px)"
+msgstr "Anchura máxima (px)"
+
+msgctxt "field:office.document.style,spacing:"
+msgid "Paragraph Spacing (em)"
+msgstr "Espacio entre párrafos (em)"

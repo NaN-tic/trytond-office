@@ -2,5 +2,6 @@
 <data>
     <xpath expr="/form/group[@id='data_link']" position="inside">
         <button name="open"/>
+        <button name="document_history"/>
     </xpath>
 </data>

@@ -1,7 +1,10 @@
 import base64
 import mimetypes
+import re
 from pathlib import Path
 
+from trytond.i18n import gettext
+from trytond.model.exceptions import ValidationError
 from trytond.model import (
     DeactivableMixin, ModelSingleton, ModelSQL, ModelView, fields)
 from trytond.pool import Pool
@@ -9,10 +12,76 @@ from trytond.pyson import Bool, Eval
 from trytond.wizard import Button, StateAction, StateTransition, StateView, Wizard
 
 
+class DocumentStyle(ModelSQL, ModelView):
+    'Document Style'
+    __name__ = 'office.document.style'
+
+    name = fields.Char('Name', required=True, translate=True)
+    title_color = fields.Char('Title Color', required=True, size=7)
+    heading_color = fields.Char('Heading Color', required=True, size=7)
+    link_color = fields.Char('Link Color', required=True, size=7)
+    font_size = fields.Integer('Text Size (px)', required=True,
+        domain=[('font_size', '>=', 12), ('font_size', '<=', 32)])
+    line_height = fields.Float('Line Height', required=True, digits=(3, 2),
+        domain=[('line_height', '>=', 1), ('line_height', '<=', 3)])
+    max_width = fields.Integer('Maximum Width (px)', required=True,
+        domain=[('max_width', '>=', 360), ('max_width', '<=', 1800)])
+    spacing = fields.Float('Paragraph Spacing (em)', required=True,
+        digits=(3, 2), domain=[('spacing', '>=', 0), ('spacing', '<=', 3)])
+
+    @staticmethod
+    def default_title_color():
+        return '#245580'
+
+    @staticmethod
+    def default_heading_color():
+        return '#08736e'
+
+    @staticmethod
+    def default_link_color():
+        return '#08736e'
+
+    @staticmethod
+    def default_font_size():
+        return 17
+
+    @staticmethod
+    def default_line_height():
+        return 1.5
+
+    @staticmethod
+    def default_max_width():
+        return 800
+
+    @staticmethod
+    def default_spacing():
+        return 0.65
+
+    @classmethod
+    def validate_fields(cls, styles, field_names):
+        super().validate_fields(styles, field_names)
+        for style in styles:
+            for color in (style.title_color, style.heading_color, style.link_color):
+                if not re.fullmatch(r'#[0-9a-fA-F]{6}', color or ''):
+                    raise ValidationError(gettext('office.msg_style_color'))
+
+    def css_variables(self):
+        return (
+            f'--office-title:{self.title_color};'
+            f'--office-heading:{self.heading_color};'
+            f'--office-link:{self.link_color};'
+            f'--office-size:{self.font_size}px;'
+            f'--office-height:{self.line_height};'
+            f'--office-width:{self.max_width}px;'
+            f'--office-space:{self.spacing}em;')
+
+
 class Configuration(ModelSingleton, ModelSQL, ModelView):
     'Office Configuration'
     __name__ = 'office.configuration'
 
+    document_style = fields.Many2One(
+        'office.document.style', 'Document Style', ondelete='RESTRICT')
     default_filename = fields.Char('Default Filename', required=True)
     image_ocr_model = fields.Many2One(
         'ai.model', 'Image OCR Model', domain=[('type', '=', 'llm')],

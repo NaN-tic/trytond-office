@@ -22,6 +22,7 @@ from trytond.model import (
     UnionMixin, Unique, tree)
 from trytond.pool import Pool, PoolMeta
 from trytond.pyson import Bool, Eval, PYSONEncoder
+from trytond.rpc import RPC
 from trytond.transaction import Transaction, check_access, without_check_access
 from trytond.wizard import StateAction, Wizard
 
@@ -115,6 +116,8 @@ class Category(DeactivableMixin, tree(separator=' / '), ModelSQL, ModelView):
     required = fields.Boolean('Required', states={
             'invisible': ~Bool(Eval('view')),
             })
+    document_style = fields.Many2One(
+        'office.document.style', 'Document Style', ondelete='RESTRICT')
     parent = fields.Many2One('office.category', 'Parent')
     children = fields.One2Many('office.category', 'parent', 'Children')
     description = fields.Text('Description')
@@ -198,6 +201,11 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
     'Attachment'
     __name__ = 'ir.attachment'
 
+    document_style = fields.Many2One(
+        'office.document.style', 'Document Style', ondelete='RESTRICT',
+        states={'invisible': Eval('type') != 'text'}, depends=['type'])
+    document_css = fields.Function(
+        fields.Char('Document Style Properties'), 'get_document_css')
     mimetype = fields.Char('Mimetype', readonly=True)
     document_mimetype = fields.Function(
         fields.Char('Document MIME Type', depends=['type', 'mimetype', 'name']),
@@ -248,6 +256,10 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
         cls.language.states['invisible'] = ~Eval('type').in_(['text', 'data'])
         cls.language.depends.add('type')
         cls._buttons.update({
+                'document_history': {
+                    'invisible': Eval('type') != 'text',
+                    'depends': ['type'],
+                    },
                 'open': {
                     'invisible': ~Bool(Eval('document_mimetype')),
                     'depends': ['document_mimetype'],
@@ -266,6 +278,9 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
     @classmethod
     def view_attributes(cls):
         attributes = super().view_attributes() + [
+            ('//page[@id="split"]', 'states', {
+                    'invisible': Eval('type') != 'text',
+                    }),
             ('//page[field[@name="data" and @widget="document"]]', 'states', {
                     'invisible': Eval('type') != 'data',
                     }),
@@ -293,7 +308,13 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
             '<!DOCTYPE html><html><head><meta charset="utf-8">'
             '<meta http-equiv="Content-Security-Policy" '
             'content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">'
-            '<style>body{font-family:sans-serif;line-height:1.5;overflow-wrap:anywhere}'
+            '<style>body{font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere;'
+            'max-width:84ch;margin:auto;padding:1rem;color-scheme:light dark}'
+            'h1,h2,h3{line-height:1.2;margin:1.4em 0 .5em}h1{margin-top:0}'
+            'p,ul,ol{margin:.65em 0}li>p{margin:.2em 0}'
+            'blockquote{border-left:4px solid #26988a;margin:1em 0;'
+            'padding:.4em 1em;background:#26988a15}'
+            'th,tr:nth-child(even){background:#26988a16}'
             'pre{overflow:auto}table{border-collapse:collapse}'
             'th,td{border:1px solid #999;padding:.25em .5em}</style>'
             f'</head><body>{body}</body></html>').encode()
@@ -494,6 +515,26 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
     def get_content_search(self, name):
         return None
 
+    def get_document_css(self, name):
+        if self.type != 'text':
+            return ''
+        if self.document_style:
+            return self.document_style.css_variables()
+        pool = Pool()
+        Union = pool.get('office.attachment.category')
+        folder = Transaction().context.get('office_folder')
+        categories = sorted(self.categories, key=lambda c: c.id)
+        if folder is not None:
+            categories = [c for c in categories
+                if Union.union_shard(c.id, 'office.category') == folder]
+        for category in categories:
+            while category:
+                if category.document_style:
+                    return category.document_style.css_variables()
+                category = category.parent
+        style = pool.get('office.configuration')(1).document_style
+        return style.css_variables() if style else ''
+
     def get_document_mimetype(self, name):
         if self.type == 'text':
             return 'text/markdown'
@@ -585,8 +626,14 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
         return [('name',) + tuple(clause[1:])]
 
     @classmethod
+    @ModelView.button_action('office.wizard_document_history')
+    def document_history(cls, attachments):
+        pass
+
+    @classmethod
     def create(cls, vlist):
         attachments = super().create(vlist)
+        Pool().get('office.document.version').capture(attachments)
         if not Transaction().context.get('office_migration'):
             cls.__queue__.extract_content(attachments)
         return attachments
@@ -596,11 +643,19 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
         actions = iter(args)
         new_args = []
         to_extract = []
+        changed = {}
         for records, values in zip(actions, actions):
             new_args.extend([records, values])
+            if 'content' in values or 'type' in values:
+                changed.update((r.id, r) for r in records)
             if values.get('data_updated', 'data' in values):
                 to_extract.extend(records)
+        Version = Pool().get('office.document.version')
+        if changed:
+            Version.capture(changed.values(), baseline=True)
         super().write(*new_args)
+        if changed:
+            Version.capture(cls.browse(list(changed)))
         if to_extract and not Transaction().context.get('office_migration'):
             cls.__queue__.extract_content(to_extract)
 
@@ -1061,6 +1116,33 @@ class AttachmentCategoryUnion(UnionMixin, ModelSQL, ModelView):
     def __setup__(cls):
         super().__setup__()
         cls._order.insert(0, ('name', 'ASC'))
+        cls.__rpc__['document_path'] = RPC()
+
+    @classmethod
+    def document_path(cls, attachment, root):
+        '''Resolve a readable attachment to a visible row below the library root.'''
+        pool = Pool()
+        Attachment = pool.get('ir.attachment')
+        Relation = pool.get('office.attachment-category')
+        if type(attachment) is not int or (root is not None and type(root) is not int):
+            return None
+        with check_access():
+            if not Attachment.search([('id', '=', attachment)], limit=1):
+                return None
+            for link in Relation.search([('attachment', '=', attachment)]):
+                row = cls.union_shard(link.id, Relation.__name__)
+                path = []
+                current = row
+                while current != root and current is not None and current not in path:
+                    records = cls.search_read([('id', '=', current)], 0, 1,
+                        None, ['parent'])
+                    if not records:
+                        break
+                    path.append(current)
+                    current = records[0]['parent']
+                if current == root and path:
+                    return {'row': row, 'folders': path[:0:-1]}
+        return None
 
     @staticmethod
     def union_models():
@@ -1123,6 +1205,9 @@ class AttachmentCategoryOpen(Wizard):
             union_id = Union.union_shard(record.id, record.__name__)
             encoder = PYSONEncoder()
             action['name'] = record.rec_name
+            # Keep the category index as a tree, open folders in the reader.
+            action['views'] = sorted(action['views'],
+                key=lambda view: view[1] != 'document')
             action['pyson_domain'] = encoder.encode([
                     ('parent', '=', union_id),
                     ])

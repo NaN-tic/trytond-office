@@ -21,6 +21,8 @@
     <field name="language"/>
     <label name="replaced_by"/>
     <field name="replaced_by"/>
+    <label name="document_style"/>
+    <field name="document_style"/>
     <notebook colspan="6">
         <page name="data" col="1">
             <field name="data" widget="document" height="550"/>
@@ -30,6 +32,10 @@
         </page>
         <page name="content" col="1">
             <field name="content" height="500"/>
+        </page>
+        <page id="split" string="Edit and Preview" col="2">
+            <field name="content" height="550"/>
+            <field name="content_preview" widget="document" height="550"/>
         </page>
         <page name="categories" col="1">
             <field name="categories" height="500"/>

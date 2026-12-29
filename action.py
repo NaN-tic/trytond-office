@@ -1,9 +1,32 @@
+from pathlib import Path
+
 from lxml import etree
 
 from trytond.ir.action import ActionMixin
 from trytond.model import ModelSQL, ModelView, fields
 from trytond.pool import Pool, PoolMeta
 from trytond.rpc import RPC
+
+
+class View(metaclass=PoolMeta):
+    __name__ = 'ir.ui.view'
+
+    @classmethod
+    def __setup__(cls):
+        super().__setup__()
+        cls.type.selection = [*cls.type.selection, ('document', 'Document')]
+
+    @classmethod
+    def _validator(cls, type_):
+        if type_ != 'document':
+            return super()._validator(type_)
+        key = (cls.__name__, type_)
+        validator = cls._get_validator_cache.get(key)
+        if validator is None:
+            schema = Path(__file__).with_name('document.rnc')
+            validator = etree.RelaxNG(file=str(schema))
+            cls._get_validator_cache.set(key, validator)
+        return validator
 
 
 class Action(metaclass=PoolMeta):
