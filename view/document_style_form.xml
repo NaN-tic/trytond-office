@@ -1,0 +1,19 @@
+<form col="4">
+    <label name="name"/>
+    <field name="name" colspan="3"/>
+    <label name="title_color"/>
+    <field name="title_color" widget="color"/>
+    <label name="heading_color"/>
+    <field name="heading_color" widget="color"/>
+    <label name="link_color"/>
+    <field name="link_color" widget="color"/>
+    <newline/>
+    <label name="font_size"/>
+    <field name="font_size"/>
+    <label name="line_height"/>
+    <field name="line_height"/>
+    <label name="max_width"/>
+    <field name="max_width"/>
+    <label name="spacing"/>
+    <field name="spacing"/>
+</form>

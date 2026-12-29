@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<document title="name" reference="record" hierarchy="parent"
+        editable="1" history="1" toc="1">
+    <field name="name"/>
+    <field name="record"/>
+    <field name="parent"/>
+    <field name="icon"/>
+</document>

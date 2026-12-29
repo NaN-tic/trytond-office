@@ -6,10 +6,12 @@ from . import attachment
 from . import chat
 from . import document
 from . import export
+from . import version
 
 
 def register():
     Pool.register(
+        action.View,
         action.Action,
         action.ActionDocument,
         action.Menu,
@@ -30,10 +32,13 @@ def register():
         chat.ChatUser,
         chat.Rule,
         chat.Channel,
+        document.DocumentStyle,
         document.Configuration,
         document.DocumentTemplate,
         document.DocumentCreateStart,
         export.AttachmentExportStart,
+        version.DocumentVersion,
+        version.DocumentHistoryStart,
         module='office', type_='model')
     Pool.register(
         export.AttachmentPDF,
@@ -44,5 +49,6 @@ def register():
     Pool.register(
         attachment.AttachmentCategoryOpen,
         export.AttachmentExport,
+        version.DocumentHistory,
         document.DocumentCreate,
         module='office', type_='wizard')

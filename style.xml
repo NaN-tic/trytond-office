@@ -1,0 +1,88 @@
+<tryton>
+    <data>
+        <record model="ir.ui.view" id="document_style_view_list">
+            <field name="model">office.document.style</field>
+            <field name="type">tree</field>
+            <field name="name">document_style_list</field>
+        </record>
+        <record model="ir.ui.view" id="document_style_view_form">
+            <field name="model">office.document.style</field>
+            <field name="type">form</field>
+            <field name="name">document_style_form</field>
+        </record>
+        <record model="ir.action.act_window" id="action_document_style">
+            <field name="name">Document Styles</field>
+            <field name="res_model">office.document.style</field>
+        </record>
+        <record model="ir.action.act_window.view" id="action_document_style_list">
+            <field name="act_window" ref="action_document_style"/>
+            <field name="sequence" eval="10"/>
+            <field name="view" ref="document_style_view_list"/>
+        </record>
+        <record model="ir.action.act_window.view" id="action_document_style_form">
+            <field name="act_window" ref="action_document_style"/>
+            <field name="sequence" eval="20"/>
+            <field name="view" ref="document_style_view_form"/>
+        </record>
+        <menuitem id="menu_document_style" parent="menu_configuration"
+            action="action_document_style" sequence="30"/>
+
+        <record model="ir.model.access" id="access_document_style">
+            <field name="model">office.document.style</field>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_delete" eval="False"/>
+        </record>
+        <record model="ir.model.access" id="access_document_style_admin">
+            <field name="model">office.document.style</field>
+            <field name="group" ref="group_admin"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_delete" eval="True"/>
+        </record>
+    </data>
+    <data noupdate="1">
+        <record model="office.document.style" id="style_corporate">
+            <field name="name">Corporate</field>
+            <field name="title_color">#245580</field>
+            <field name="heading_color">#08736e</field>
+            <field name="link_color">#08736e</field>
+            <field name="font_size">17</field>
+            <field name="line_height">1.5</field>
+            <field name="max_width">800</field>
+            <field name="spacing">0.65</field>
+        </record>
+        <record model="office.document.style" id="style_compact">
+            <field name="name">Compact</field>
+            <field name="title_color">#204361</field>
+            <field name="heading_color">#285777</field>
+            <field name="link_color">#086952</field>
+            <field name="font_size">15</field>
+            <field name="line_height">1.3</field>
+            <field name="max_width">920</field>
+            <field name="spacing">0.35</field>
+        </record>
+        <record model="office.document.style" id="style_technical">
+            <field name="name">Technical Manual</field>
+            <field name="title_color">#253957</field>
+            <field name="heading_color">#485592</field>
+            <field name="link_color">#235eab</field>
+            <field name="font_size">16</field>
+            <field name="line_height">1.55</field>
+            <field name="max_width">980</field>
+            <field name="spacing">0.55</field>
+        </record>
+        <record model="office.document.style" id="style_executive">
+            <field name="name">Executive Report</field>
+            <field name="title_color">#183754</field>
+            <field name="heading_color">#096759</field>
+            <field name="link_color">#155889</field>
+            <field name="font_size">18</field>
+            <field name="line_height">1.6</field>
+            <field name="max_width">840</field>
+            <field name="spacing">0.85</field>
+        </record>
+    </data>
+</tryton>

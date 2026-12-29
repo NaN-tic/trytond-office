@@ -57,5 +57,20 @@
         <record model="ir.message" id="msg_chart_export_failed">
             <field name="text">The chart could not be exported. Check the chart data and the server configuration.</field>
         </record>
+        <record model="ir.message" id="msg_version_conflict">
+            <field name="text">The version could not be restored. Reopen the history and check the current version.</field>
+        </record>
+        <record model="ir.message" id="msg_version_text">
+            <field name="text">Select a single text document.</field>
+        </record>
+        <record model="ir.message" id="msg_version_same">
+            <field name="text">No changes.</field>
+        </record>
+        <record model="ir.message" id="msg_version_denied">
+            <field name="text">You do not have permission to access this document history.</field>
+        </record>
+        <record model="ir.message" id="msg_style_color">
+            <field name="text">Use a hexadecimal color such as #245580.</field>
+        </record>
     </data>
 </tryton>
