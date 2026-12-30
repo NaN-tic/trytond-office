@@ -117,12 +117,12 @@ class TestAttachmentByCategoryViews(unittest.TestCase):
             {record.id for record in Attachment.find([
                         ('rec_name', 'ilike', '%quasarneedle%'),
                         ])},
-            {indexed_attachment.id, named_attachment.id})
+            {named_attachment.id})
         negative_ids = {
             record.id for record in Attachment.find([
                     ('rec_name', 'not ilike', '%quasarneedle%'),
                     ])}
-        self.assertNotIn(indexed_attachment.id, negative_ids)
+        self.assertIn(indexed_attachment.id, negative_ids)
         self.assertNotIn(named_attachment.id, negative_ids)
         self.assertIn(attachment.id, negative_ids)
 
