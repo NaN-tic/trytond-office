@@ -663,3 +663,19 @@ msgstr "No se ha podido exportar el gráfico. Comprueba los datos del gráfico y
 msgctxt "model:ir.model.button,string:attachment_open_button"
 msgid "Open"
 msgstr "Abrir"
+
+msgctxt "field:ir.action.document,attachment:"
+msgid "Attachment"
+msgstr "Adjunto"
+
+msgctxt "field:ir.action.document,markdown:"
+msgid "Markdown"
+msgstr "Markdown"
+
+msgctxt "field:ir.attachment,document_mimetype:"
+msgid "Document MIME Type"
+msgstr "Tipo MIME del documento"
+
+msgctxt "model:ir.action.document,string:"
+msgid "Action Document"
+msgstr "Documento de acción"
