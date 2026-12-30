@@ -611,21 +611,6 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
         return [('id', 'in' if positive else 'not in', ids)]
 
     @classmethod
-    def search_rec_name(cls, name, clause):
-        operator = clause[1]
-        if operator in {'=', 'like', 'ilike'}:
-            return ['OR',
-                ('name',) + tuple(clause[1:]),
-                ('content_search',) + tuple(clause[1:]),
-                ]
-        if operator in {'!=', 'not like', 'not ilike'}:
-            return ['AND',
-                ('name',) + tuple(clause[1:]),
-                ('content_search',) + tuple(clause[1:]),
-                ]
-        return [('name',) + tuple(clause[1:])]
-
-    @classmethod
     @ModelView.button_action('office.wizard_document_history')
     def document_history(cls, attachments):
         pass
