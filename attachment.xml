@@ -92,7 +92,8 @@
             id="action_attachment_domain_documents">
             <field name="name">Documents</field>
             <field name="sequence">10</field>
-            <field name="domain">[["unlinked", "=", true]]</field>
+            <field name="domain" pyson="1"
+                eval="[('unlinked', '=', True), ('resource', '=', ref('unlinked'))]"/>
             <field name="act_window" ref="action_attachment"/>
         </record>
         <record model="ir.action.act_window.domain"
