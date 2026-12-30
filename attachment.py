@@ -11,10 +11,11 @@ from markitdown import (
     FileConversionException, MarkItDown, UnsupportedFormatException)
 from sql import Literal, Null, Table
 from sql.conditionals import Coalesce
-from sql.functions import CurrentTimestamp
+from sql.functions import CurrentTimestamp, Position, Substring
 from sql.operators import Equal
 
 from trytond import backend
+from trytond.cache import Cache, freeze
 from trytond.exceptions import UserError
 from trytond.i18n import gettext
 from trytond.model import (
@@ -23,7 +24,10 @@ from trytond.model import (
 from trytond.pool import Pool, PoolMeta
 from trytond.pyson import Bool, Eval, PYSONEncoder
 from trytond.rpc import RPC
-from trytond.transaction import Transaction, check_access, without_check_access
+from trytond.tools import escape_wildcard
+from trytond.tools.domain_inversion import eval_leaf, is_leaf
+from trytond.transaction import (
+    Transaction, check_access, inactive_records, without_check_access)
 from trytond.wizard import StateAction, Wizard
 
 logger = logging.getLogger(__name__)
@@ -106,7 +110,27 @@ class Index(metaclass=PoolMeta):
         return super()._get_resources() + ['ir.attachment']
 
 
-class Category(DeactivableMixin, tree(separator=' / '), ModelSQL, ModelView):
+class VisibleDomainMixin:
+    @classmethod
+    def on_modification(cls, mode, records, field_names=None):
+        super().on_modification(mode, records, field_names)
+        # Membership changes are handled by the four relation models.
+        if (cls.__name__ != 'office.category' or mode != 'write'
+                or 'parent' in field_names):
+            Pool().get('ir.attachment')._visible_domain_cache.clear()
+
+
+class ModelAccess(VisibleDomainMixin, metaclass=PoolMeta):
+    __name__ = 'ir.model.access'
+
+
+class RuleGroup(VisibleDomainMixin, metaclass=PoolMeta):
+    __name__ = 'ir.rule.group'
+
+
+class Category(
+        VisibleDomainMixin, DeactivableMixin, tree(separator=' / '),
+        ModelSQL, ModelView):
     'Office Category'
     __name__ = 'office.category'
 
@@ -177,6 +201,21 @@ class Category(DeactivableMixin, tree(separator=' / '), ModelSQL, ModelView):
         read_only.difference_update(read_write)
         return read_write, read_only
 
+    def can_read_documents(self, user, groups):
+        # An empty group still restricts access. Expanding it to a set of
+        # users would make it indistinguishable from an unrestricted folder.
+        category = self
+        restricted = False
+        while category:
+            users = category.read_only_users + category.read_write_users
+            allowed = category.read_only_groups + category.read_write_groups
+            if users or allowed:
+                restricted = True
+                if user in users or any(g.id in groups for g in allowed):
+                    return True
+            category = category.parent
+        return not restricted
+
 
 class Unlinked(ModelSingleton, ModelSQL, ModelView):
     'Unlinked Attachments'
@@ -200,6 +239,9 @@ class Unlinked(ModelSingleton, ModelSQL, ModelView):
 class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
     'Attachment'
     __name__ = 'ir.attachment'
+
+    _resource_models_cache = Cache('ir.attachment.resource_models', context=False)
+    _visible_domain_cache = Cache('ir.attachment.visible_domain')
 
     document_style = fields.Many2One(
         'office.document.style', 'Document Style', ondelete='RESTRICT',
@@ -227,6 +269,9 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
     data_updated = fields.Boolean('Data Updated', readonly=True)
     language = fields.Many2One('ir.lang', 'Language')
     unlinked = fields.Boolean('Unlinked')
+    visible = fields.Function(
+        fields.Boolean('Visible'), 'get_visible',
+        searcher='search_visible')
     reader_groups = fields.Many2Many(
         'office.attachment-reader-group', 'attachment', 'reader_group',
         'Reader Groups')
@@ -592,6 +637,117 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
         return 'office-attachment-file'
 
     @classmethod
+    def _resource_models(cls):
+        models = cls._resource_models_cache.get(None)
+        if models is None:
+            table = cls.__table__()
+            cursor = Transaction().connection.cursor()
+            model = Substring(table.resource, 1, Position(',', table.resource) - 1)
+            cursor.execute(*table.select(model, distinct=True))
+            models = frozenset(name for name, in cursor if name)
+            cls._resource_models_cache.set(None, models)
+        return models
+
+    @classmethod
+    def on_modification(cls, mode, records, field_names=None):
+        super().on_modification(mode, records, field_names)
+        if mode == 'create' or (mode == 'write' and 'resource' in field_names):
+            models = cls._resource_models_cache.get(None, ())
+            if any(r.resource and r.resource.__name__ not in models
+                    for r in records):
+                cls._resource_models_cache.clear()
+                cls._visible_domain_cache.clear()
+
+    @classmethod
+    def check_search_access(cls, domain):
+        # Only a mandatory positive filter guarantees resource access.
+        def requires_visible(part):
+            if is_leaf(part):
+                return tuple(part) == ('visible', '=', True)
+            if not part or isinstance(part, str) or part[0] == 'OR':
+                return False
+            return any(requires_visible(item) for item in part)
+
+        if not requires_visible(domain):
+            super().check_search_access(domain)
+
+    @classmethod
+    def get_visible(cls, records, name):
+        ids = [r.id for r in records]
+        with inactive_records(), check_access():
+            visible = cls.search([('id', 'in', ids), (name, '=', True)], order=[])
+        found = set(visible.ids)
+        return {id_: id_ in found for id_ in ids}
+
+    @classmethod
+    def search_visible(cls, name, clause):
+        positive = eval_leaf(clause, {name: True})
+        negative = eval_leaf(clause, {name: False})
+        if positive == negative:
+            return [] if positive else [('id', '=', None)]
+        if negative:
+            with inactive_records(), without_check_access():
+                visible = cls.search([(name, '=', True)], order=[], query=True)
+            return [('id', 'not in', visible)]
+        return cls.get_visible_domain()
+
+    @classmethod
+    @check_access
+    def get_visible_domain(cls):
+        pool = Pool()
+        User = pool.get('res.user')
+        if not Transaction().user or User.is_administrator():
+            return []
+        Rule = pool.get('ir.rule')
+        models = cls._resource_models()
+        key = (Transaction().user, freeze(Rule._get_cache_key(models)))
+        domain = cls._visible_domain_cache.get(key)
+        if domain is not None:
+            return domain
+
+        groups = list(User.get_groups())
+        office = pool.get('ir.model.data').get_id('office', 'group_office')
+        if office not in groups:
+            return cls._visible_domain_cache.set(key, [('id', '=', None)])
+
+        Access = pool.get('ir.model.access')
+        resources = ['OR']
+        for model in sorted(models):
+            try:
+                pool.get(model)
+            except KeyError:
+                continue
+            if not Access.check(model, 'read', raise_exception=False):
+                continue
+            prefix = ('resource', 'like', escape_wildcard(model) + ',%')
+            if Rule.domain_get(model, mode='read'):
+                query = Rule.query_get(model, mode='read')
+                # Reference adds a LIKE with the unescaped model name.
+                condition = ('resource.id', 'in', query, model)
+                resources.append([prefix, condition] if '_' in model else condition)
+            else:
+                resources.append(prefix)
+        if len(resources) == 1:
+            return cls._visible_domain_cache.set(key, [('id', '=', None)])
+
+        domain = [
+            resources,
+            ['OR',
+                [('reader_groups', '=', None), ('writer_groups', '=', None)],
+                ('reader_groups', 'in', groups),
+                ('writer_groups', 'in', groups)],
+            ]
+        # A category hidden by a rule may itself restrict its documents.
+        Category = pool.get('office.category')
+        user = User(Transaction().user)
+        with inactive_records(), without_check_access():
+            excluded = [category.id for category in Category.search([])
+                if not category.can_read_documents(user, groups)]
+        if excluded:
+            domain.append(('categories', 'not in', excluded))
+        return cls._visible_domain_cache.set(key, domain)
+
+    @classmethod
     def search_categories_char(cls, name, clause):
         return [('categories.name',) + tuple(clause[1:])]
 
@@ -655,6 +811,9 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
         if unlinked:
             values['unlinked'] = True
             values['resource'] = str(cls._get_unlinked_resource())
+        if mode == 'create' or 'resource' in values:
+            # Remember the models before the insert or reassignment.
+            cls._resource_models()
         cls.calculate_fields(values)
         return values
 
@@ -1206,7 +1365,7 @@ class AttachmentCategoryOpen(Wizard):
         return Action(action_id).get_action_value(), {'res_id': record.id}
 
 
-class CategoryReadOnlyGroup(ModelSQL):
+class CategoryReadOnlyGroup(VisibleDomainMixin, ModelSQL):
     'Category - Read-only Group'
     __name__ = 'office.category-read-only-group'
 
@@ -1235,7 +1394,7 @@ class CategoryReadOnlyGroup(ModelSQL):
         super().__register__(module_name)
 
 
-class CategoryReadWriteGroup(ModelSQL):
+class CategoryReadWriteGroup(VisibleDomainMixin, ModelSQL):
     'Category - Read-write Group'
     __name__ = 'office.category-read-write-group'
 
@@ -1264,7 +1423,7 @@ class CategoryReadWriteGroup(ModelSQL):
         super().__register__(module_name)
 
 
-class CategoryReadOnlyUser(ModelSQL):
+class CategoryReadOnlyUser(VisibleDomainMixin, ModelSQL):
     'Category - Read-only User'
     __name__ = 'office.category-read-only-user'
 
@@ -1293,7 +1452,7 @@ class CategoryReadOnlyUser(ModelSQL):
         super().__register__(module_name)
 
 
-class CategoryReadWriteUser(ModelSQL):
+class CategoryReadWriteUser(VisibleDomainMixin, ModelSQL):
     'Category - Read-write User'
     __name__ = 'office.category-read-write-user'
 
