@@ -111,6 +111,8 @@ class Index(metaclass=PoolMeta):
 
 
 class VisibleDomainMixin:
+    __slots__ = ()
+
     @classmethod
     def on_modification(cls, mode, records, field_names=None):
         super().on_modification(mode, records, field_names)
