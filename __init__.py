@@ -17,6 +17,8 @@ def register():
         action.Menu,
         ai.AIConfiguration,
         attachment.Index,
+        attachment.ModelAccess,
+        attachment.RuleGroup,
         attachment.Category,
         attachment.Unlinked,
         attachment.Attachment,

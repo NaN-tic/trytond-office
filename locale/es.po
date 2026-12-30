@@ -79,6 +79,10 @@ msgctxt "field:ai.configuration,office_title_model:"
 msgid "Office Title Model"
 msgstr "Modelo de títulos de Office"
 
+msgctxt "field:ir.attachment,visible:"
+msgid "Visible"
+msgstr "Visible"
+
 msgctxt "field:ir.attachment,categories:"
 msgid "Categories"
 msgstr "Categorías"

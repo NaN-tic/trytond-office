@@ -12,6 +12,8 @@ from trytond.pool import Pool, PoolMeta
 from trytond.rpc import RPC
 from trytond.transaction import Transaction, check_access
 
+from .attachment import VisibleDomainMixin
+
 
 class Chat(ChatMixin, ModelSQL, ModelView):
     "Office Chat"
@@ -159,7 +161,7 @@ class ChatUser(ModelSQL):
         cls.__access__.add('chat')
 
 
-class Rule(metaclass=PoolMeta):
+class Rule(VisibleDomainMixin, metaclass=PoolMeta):
     __name__ = 'ir.rule'
 
     @classmethod
