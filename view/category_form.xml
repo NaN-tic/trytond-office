@@ -13,8 +13,6 @@
         <label name="active"/>
         <field name="active"/>
     </group>
-    <label name="document_style"/>
-    <field name="document_style"/>
     <notebook colspan="6">
         <page name="description">
             <field name="description" colspan="4" height="400"/>

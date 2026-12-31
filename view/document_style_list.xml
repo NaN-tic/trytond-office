@@ -1,7 +1,0 @@
-<tree>
-    <field name="name"/>
-    <field name="font_size"/>
-    <field name="line_height"/>
-    <field name="max_width"/>
-    <field name="spacing"/>
-</tree>

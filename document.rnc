@@ -1,9 +1,0 @@
-start = element document {
-    attribute title { text },
-    attribute reference { text },
-    attribute hierarchy { text },
-    attribute editable { "0" | "1" }?,
-    attribute history { "0" | "1" }?,
-    attribute toc { "0" | "1" }?,
-    element field { attribute name { text } }+
-}

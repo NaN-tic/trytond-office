@@ -1,8 +1,7 @@
 import unittest
 from xml.etree import ElementTree
 
-from proteus import Model, Wizard
-from trytond.exceptions import UserError
+from proteus import Model
 from trytond.pyson import PYSONDecoder
 from trytond.tests.test_tryton import drop_db
 from trytond.tests.tools import activate_modules
@@ -96,64 +95,6 @@ class TestTextAttachment(unittest.TestCase):
         attachment.reload()
         self.assertEqual(bytes(attachment.content_preview).decode(), preview)
         self.assertEqual(attachment.data, b'This must not replace the text')
-        history = Wizard('office.document.history', [attachment], config=config)
-        self.assertEqual(history.form.head, '2')
-        self.assertEqual(history.form.source, '1')
-        self.assertEqual(history.form.markdown, 'Original text')
-        self.assertIn('-Original text', history.form.changes)
-        self.assertIn('+# Guide', history.form.changes)
-        history.form.label = 'Approved'
-        history.execute('name_version')
-
-        stale = Wizard('office.document.history', [attachment], config=config)
-        self.assertEqual(stale.form.label, 'Approved')
-        history = Wizard('office.document.history', [attachment], config=config)
-        history.form.confirm = True
-        history.execute('restore')
-        attachment.reload()
-        self.assertEqual(attachment.content, 'Original text')
-        stale.form.confirm = True
-        with self.assertRaises(UserError):
-            stale.execute('restore')
-        history = Wizard('office.document.history', [attachment], config=config)
-        self.assertEqual(history.form.head, '3')
-        self.assertIn('# Guide', history.form.markdown)
-        history.form.target = '1'
-        history.form.source = '3'
-        self.assertEqual(history.form.markdown, 'Original text')
-        self.assertEqual(history.form.changes, 'No changes.')
-        history.execute('end')
-        Style = Model.get('office.document.style', config=config)
-        Configuration = Model.get('office.configuration', config=config)
-        self.assertFalse(attachment.document_css)
-        compact, = Style.find([('name', '=', 'Compact')])
-        general = Configuration(1)
-        general.document_style = compact
-        general.save()
-        attachment.reload()
-        self.assertIn('--office-size:15px', attachment.document_css)
-
-        manual = Style(name='Manual', font_size=20)
-        manual.save()
-        parent = Category(name='Library', document_style=manual)
-        parent.save()
-        category.parent = parent
-        category.save()
-        attachment.reload()
-        self.assertIn('--office-size:20px', attachment.document_css)
-        attachment.document_style = compact
-        attachment.save()
-        attachment.reload()
-        self.assertIn('--office-size:15px', attachment.document_css)
-        compact.font_size = 19
-        compact.save()
-        attachment.reload()
-        self.assertIn('--office-size:19px', attachment.document_css)
-        self.assertEqual(attachment.content, 'Original text')
-        manual.title_color = 'invalid'
-        with self.assertRaises(UserError):
-            manual.save()
-
         attachment_id = attachment.id
         Attachment.delete([attachment])
         with config.set_context(active_test=False):
