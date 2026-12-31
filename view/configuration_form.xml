@@ -3,6 +3,4 @@
     <field name="default_filename"/>
     <label name="image_ocr_model"/>
     <field name="image_ocr_model"/>
-    <label name="document_style"/>
-    <field name="document_style"/>
 </form>
