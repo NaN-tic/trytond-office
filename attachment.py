@@ -338,6 +338,7 @@ class Attachment(DeactivableMixin, ModelView, metaclass=PoolMeta):
         body = parser.render(self.content)
         return (
             '<!DOCTYPE html><html><head><meta charset="utf-8">'
+            '<meta name="color-scheme" content="light dark">'
             '<meta http-equiv="Content-Security-Policy" '
             'content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">'
             '<style>body{font-family:sans-serif;line-height:1.5;overflow-wrap:anywhere}'
